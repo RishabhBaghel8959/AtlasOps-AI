@@ -1,7 +1,7 @@
 """Identity, organization, and role-based access models."""
 from uuid import UUID
 
-from sqlalchemy import Boolean, Column, ForeignKey, String, Table, Uuid, UniqueConstraint
+from sqlalchemy import Boolean, Column, ForeignKey, String, Table, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from atlasops.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
