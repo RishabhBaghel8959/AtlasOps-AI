@@ -1,4 +1,5 @@
 """Incident and audit domain models."""
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import ForeignKey, Index, String, Text, Uuid, func
@@ -38,4 +39,4 @@ class AuditLog(UUIDPrimaryKeyMixin, Base):
     resource_type: Mapped[str] = mapped_column(String(100), nullable=False)
     resource_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True))
     event_metadata: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, nullable=False)
-    created_at: Mapped[object] = mapped_column(server_default=func.now(), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
