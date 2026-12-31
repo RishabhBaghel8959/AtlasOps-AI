@@ -5,8 +5,8 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from atlasops.config import get_settings
-from atlasops.db.base import Base
 from atlasops.db import models  # noqa: F401 - register model metadata
+from atlasops.db.base import Base
 
 config = context.config
 if config.config_file_name is not None:
