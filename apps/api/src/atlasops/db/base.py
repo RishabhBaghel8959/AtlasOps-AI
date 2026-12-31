@@ -1,4 +1,5 @@
 """SQLAlchemy declarative base and common model mixins."""
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, Uuid, func
@@ -18,7 +19,7 @@ class UUIDPrimaryKeyMixin:
 class TimestampMixin:
     """UTC creation and update timestamps."""
 
-    created_at: Mapped[object] = mapped_column(
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     updated_at: Mapped[object] = mapped_column(
