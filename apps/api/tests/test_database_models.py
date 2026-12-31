@@ -1,7 +1,7 @@
 from sqlalchemy.orm import configure_mappers
 
-from atlasops.db.base import Base
 from atlasops.db import models  # noqa: F401
+from atlasops.db.base import Base
 
 
 def test_expected_tables_are_registered() -> None:
