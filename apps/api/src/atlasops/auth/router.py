@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from atlasops.auth.dependencies import get_current_user
+from atlasops.auth.rate_limit import enforce_auth_rate_limit
 from atlasops.auth.schemas import (
     LoginRequest,
     LogoutRequest,
@@ -58,7 +59,12 @@ def _token_response(user: User, refresh_token: str) -> TokenResponse:
     )
 
 
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=UserRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(enforce_auth_rate_limit)],
+)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> User:
     """Create a user account; organization membership is provisioned separately."""
     email = str(payload.email).strip().lower()
@@ -83,7 +89,11 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> User:
     return user
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(enforce_auth_rate_limit)],
+)
 def login(
     payload: LoginRequest,
     request: Request,
@@ -105,7 +115,11 @@ def login(
     return _token_response(user, raw_token)
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    dependencies=[Depends(enforce_auth_rate_limit)],
+)
 def refresh(
     payload: RefreshRequest,
     request: Request,

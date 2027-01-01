@@ -4,13 +4,14 @@ from uuid import uuid4
 
 import redis
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from atlasops.auth.router import router as auth_router
 from atlasops.config import get_settings
-from atlasops.db.session import get_db
+from atlasops.db.session import SessionLocal
 from atlasops.tenancy.router import router as tenancy_router
 
 settings = get_settings()
@@ -22,7 +23,6 @@ app = FastAPI(
     version="0.1.0",
     debug=settings.debug,
 )
-
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(tenancy_router, prefix=settings.api_v1_prefix)
 
@@ -35,6 +35,24 @@ async def request_id_middleware(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Return a consistent validation envelope without echoing submitted values."""
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": {
+                "code": "validation_error",
+                "message": "Request validation failed",
+                "details": exc.errors(),
+                "request_id": getattr(request.state, "request_id", "unavailable"),
+            }
+        },
+    )
 
 
 @app.exception_handler(Exception)
@@ -65,12 +83,9 @@ def readiness() -> JSONResponse:
     """Probe PostgreSQL and Redis and return 503 when either is unavailable."""
     checks: dict[str, str] = {"database": "error", "redis": "error"}
     try:
-        db = next(get_db())
-        try:
+        with SessionLocal() as db:
             db.execute(text("SELECT 1"))
-            checks["database"] = "ok"
-        finally:
-            db.close()
+        checks["database"] = "ok"
     except SQLAlchemyError:
         logger.warning("Database readiness probe failed", exc_info=True)
 

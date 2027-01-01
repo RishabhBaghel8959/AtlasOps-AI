@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session, selectinload
 
 from atlasops.auth.dependencies import get_current_user
-from atlasops.db.models.identity import Membership, User
+from atlasops.db.models.identity import Membership, Role, User
 from atlasops.db.session import get_db
 
 
@@ -19,7 +19,7 @@ def get_current_membership(
     """Resolve membership and set transaction-local PostgreSQL tenant context."""
     membership = db.scalar(
         select(Membership)
-        .options(selectinload(Membership.role).selectinload("permissions"))
+        .options(selectinload(Membership.role).selectinload(Role.permissions))
         .where(
             Membership.organization_id == organization_id,
             Membership.user_id == current_user.id,
@@ -30,7 +30,6 @@ def get_current_membership(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not a member of this organization",
         )
-
     if db.get_bind().dialect.name == "postgresql":
         db.execute(
             text("SELECT set_config('app.current_organization', :organization_id, true)"),

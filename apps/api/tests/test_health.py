@@ -9,6 +9,7 @@ def test_liveness() -> None:
     response = client.get("/health/live")
     assert response.status_code == 200
     assert response.json() == {"status": "alive"}
+    assert response.headers.get("X-Request-ID")
 
 
 def test_versioned_health() -> None:
