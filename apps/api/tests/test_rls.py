@@ -21,6 +21,17 @@ def test_rls_isolates_incident_reads_and_blocks_cross_tenant_writes() -> None:
     incident_b = uuid4()
 
     try:
+        with engine.connect() as connection:
+            bypasses_rls = connection.execute(
+                text(
+                    "SELECT rolsuper OR rolbypassrls FROM pg_roles "
+                    "WHERE rolname = current_user"
+                )
+            ).scalar_one()
+            assert not bypasses_rls, (
+                "RLS integration tests must connect as a non-superuser without BYPASSRLS"
+            )
+
         with engine.begin() as connection:
             for organization_id, slug in (
                 (organization_a, f"rls-a-{organization_a.hex}"),
@@ -67,9 +78,7 @@ def test_rls_isolates_incident_reads_and_blocks_cross_tenant_writes() -> None:
             visible_b = connection.execute(text("SELECT id FROM incidents")).scalars().all()
             assert visible_b == [incident_b]
 
-            connection.execute(
-                text("SELECT set_config('app.current_organization', '', true)")
-            )
+            connection.execute(text("SELECT set_config('app.current_organization', '', true)"))
             assert connection.execute(text("SELECT id FROM incidents")).scalars().all() == []
 
             connection.execute(

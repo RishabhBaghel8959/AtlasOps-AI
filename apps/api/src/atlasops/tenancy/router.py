@@ -19,6 +19,8 @@ from atlasops.tenancy.schemas import (
 )
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
+require_member_read = require_permission("members:read")
+require_member_manage = require_permission("members:manage")
 
 
 def _member_read(membership: Membership) -> MemberRead:
@@ -89,7 +91,7 @@ def list_organizations(
 @router.get("/{organization_id}/members", response_model=list[MemberRead])
 def list_members(
     organization_id: UUID,
-    membership: Membership = Depends(require_permission("members:read")),
+    membership: Membership = Depends(require_member_read),
     db: Session = Depends(get_db),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -115,7 +117,7 @@ def list_members(
 def add_member(
     organization_id: UUID,
     payload: MemberCreate,
-    membership: Membership = Depends(require_permission("members:manage")),
+    membership: Membership = Depends(require_member_manage),
     db: Session = Depends(get_db),
 ) -> MemberRead:
     """Add an existing AtlasOps account with a non-owner organization role."""
@@ -155,7 +157,7 @@ def update_member_role(
     organization_id: UUID,
     user_id: UUID,
     payload: MemberRoleUpdate,
-    membership: Membership = Depends(require_permission("members:manage")),
+    membership: Membership = Depends(require_member_manage),
     db: Session = Depends(get_db),
 ) -> MemberRead:
     """Change a member's role without allowing owner-role assignment or demotion."""
@@ -171,8 +173,10 @@ def update_member_role(
         raise HTTPException(status_code=404, detail="Organization member not found")
     if target.role.name == "owner":
         raise HTTPException(status_code=403, detail="The owner role cannot be changed here")
-    if membership.role.name != "owner" and payload.role == "admin":
-        raise HTTPException(status_code=403, detail="Only an owner can grant the admin role")
+    if membership.role.name != "owner" and (
+        payload.role == "admin" or target.role.name == "admin"
+    ):
+        raise HTTPException(status_code=403, detail="Only an owner can manage the Admin role")
 
     role = db.scalar(select(Role).where(Role.name == payload.role))
     if role is None:

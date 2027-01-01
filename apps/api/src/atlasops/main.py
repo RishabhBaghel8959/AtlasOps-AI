@@ -41,14 +41,22 @@ async def request_id_middleware(request: Request, call_next):
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    """Return a consistent validation envelope without echoing submitted values."""
+    """Return safe validation details without echoing submitted values."""
+    details = [
+        {
+            "location": list(error.get("loc", ())),
+            "message": error.get("msg", "Invalid value"),
+            "type": error.get("type", "value_error"),
+        }
+        for error in exc.errors()
+    ]
     return JSONResponse(
         status_code=422,
         content={
             "error": {
                 "code": "validation_error",
                 "message": "Request validation failed",
-                "details": exc.errors(),
+                "details": details,
                 "request_id": getattr(request.state, "request_id", "unavailable"),
             }
         },

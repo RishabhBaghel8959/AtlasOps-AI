@@ -12,7 +12,7 @@ from atlasops.db.session import get_db
 
 
 def get_current_membership(
-    organization_id: UUID = Header(alias="X-Organization-ID"),
+    organization_header_id: UUID = Header(alias="X-Organization-ID"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Membership:
@@ -21,7 +21,7 @@ def get_current_membership(
         select(Membership)
         .options(selectinload(Membership.role).selectinload(Role.permissions))
         .where(
-            Membership.organization_id == organization_id,
+            Membership.organization_id == organization_header_id,
             Membership.user_id == current_user.id,
         )
     )
@@ -33,7 +33,7 @@ def get_current_membership(
     if db.get_bind().dialect.name == "postgresql":
         db.execute(
             text("SELECT set_config('app.current_organization', :organization_id, true)"),
-            {"organization_id": str(organization_id)},
+            {"organization_id": str(organization_header_id)},
         )
     return membership
 

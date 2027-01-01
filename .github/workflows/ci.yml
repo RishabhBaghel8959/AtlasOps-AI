@@ -17,12 +17,12 @@ jobs:
         image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: atlasops
-          POSTGRES_USER: atlasops
+          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: change-me-local-only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U atlasops -d atlasops"
+          --health-cmd "pg_isready -U postgres -d atlasops"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -36,8 +36,8 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql+psycopg://atlasops:change-me-local-only@localhost:5432/atlasops
-      ATLASOPS_TEST_DATABASE_URL: postgresql+psycopg://atlasops:change-me-local-only@localhost:5432/atlasops
+      DATABASE_URL: postgresql+psycopg://postgres:change-me-local-only@localhost:5432/atlasops
+      ATLASOPS_TEST_DATABASE_URL: postgresql+psycopg://atlasops_app:atlasops-app-local-only@localhost:5432/atlasops
       REDIS_URL: redis://localhost:6379/0
       APP_ENV: test
     steps:
@@ -53,6 +53,28 @@ jobs:
       - name: Apply database migrations
         working-directory: apps/api
         run: alembic -c alembic.ini upgrade head
+      - name: Create non-bypass RLS test role
+        run: |
+          python - <<'PY'
+          import psycopg
+
+          with psycopg.connect(
+              "postgresql://postgres:change-me-local-only@localhost:5432/atlasops"
+          ) as connection:
+              connection.execute(
+                  "CREATE ROLE atlasops_app LOGIN PASSWORD 'atlasops-app-local-only' "
+                  "NOSUPERUSER NOBYPASSRLS"
+              )
+              connection.execute("GRANT CONNECT ON DATABASE atlasops TO atlasops_app")
+              connection.execute("GRANT USAGE ON SCHEMA public TO atlasops_app")
+              connection.execute(
+                  "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public "
+                  "TO atlasops_app"
+              )
+              connection.execute(
+                  "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO atlasops_app"
+              )
+          PY
       - name: Test
         env:
           PYTHONPATH: apps/api/src

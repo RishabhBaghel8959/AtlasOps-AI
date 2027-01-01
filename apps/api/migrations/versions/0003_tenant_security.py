@@ -32,7 +32,9 @@ ROLE_PERMISSIONS = {
     ],
 }
 
-TENANT_TABLES = ("incidents", "documents", "agent_runs", "audit_logs")
+SEEDED_PERMISSION_CODES = sorted(
+    {code for codes in ROLE_PERMISSIONS.values() for code in codes}
+)
 
 
 def _create_rls(table: str, predicate: str) -> None:
@@ -46,12 +48,8 @@ def _create_rls(table: str, predicate: str) -> None:
 
 def upgrade() -> None:
     now = datetime.now(UTC)
-    roles = {
-        name: uuid4()
-        for name in ROLE_PERMISSIONS
-    }
-    permission_codes = sorted({code for codes in ROLE_PERMISSIONS.values() for code in codes})
-    permissions = {code: uuid4() for code in permission_codes}
+    roles = {name: uuid4() for name in ROLE_PERMISSIONS}
+    permissions = {code: uuid4() for code in SEEDED_PERMISSION_CODES}
 
     role_table = sa.table(
         "roles",
@@ -69,7 +67,7 @@ def upgrade() -> None:
         sa.column("created_at", sa.DateTime(timezone=True)),
         sa.column("updated_at", sa.DateTime(timezone=True)),
     )
-    role_permissions = sa.table(
+    role_permission_table = sa.table(
         "role_permissions",
         sa.column("role_id", sa.Uuid()),
         sa.column("permission_id", sa.Uuid()),
@@ -101,7 +99,7 @@ def upgrade() -> None:
         ],
     )
     op.bulk_insert(
-        role_permissions,
+        role_permission_table,
         [
             {"role_id": roles[role_name], "permission_id": permissions[code]}
             for role_name, codes in ROLE_PERMISSIONS.items()
@@ -109,9 +107,6 @@ def upgrade() -> None:
         ],
     )
 
-    # Membership lookup is bootstrapped from the authenticated user before an
-    # organization context is selected. Once selected, the user can see that
-    # organization's memberships as well.
     membership_policy = (
         "user_id = NULLIF(current_setting('app.current_user', true), '')::uuid "
         "OR organization_id = "
@@ -123,7 +118,7 @@ def upgrade() -> None:
         "organization_id = "
         "NULLIF(current_setting('app.current_organization', true), '')::uuid"
     )
-    for table in TENANT_TABLES:
+    for table in ("incidents", "documents", "agent_runs", "audit_logs"):
         _create_rls(table, organization_predicate)
 
     _create_rls(
@@ -171,5 +166,6 @@ def downgrade() -> None:
         "DELETE FROM role_permissions WHERE role_id IN "
         "(SELECT id FROM roles WHERE name IN ('owner', 'admin', 'operator', 'viewer'))"
     )
-    op.execute("DELETE FROM permissions WHERE code LIKE '%:%'")
+    permission_list = ", ".join(f"'{code}'" for code in SEEDED_PERMISSION_CODES)
+    op.execute(f"DELETE FROM permissions WHERE code IN ({permission_list})")
     op.execute("DELETE FROM roles WHERE name IN ('owner', 'admin', 'operator', 'viewer')")
