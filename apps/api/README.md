@@ -21,28 +21,34 @@ Start the local PostgreSQL + pgvector service from the repository root:
 docker compose up -d postgres
 ```
 
-Run the initial schema migration from the API directory:
+Run migrations from the API directory:
 
 ```powershell
 cd apps/api
 alembic -c alembic.ini upgrade head
-cd ../..
-```
-
-Inspect migration state:
-
-```powershell
-cd apps/api
 alembic -c alembic.ini current
-alembic -c alembic.ini history
 cd ../..
 ```
 
-The initial migration creates organization and identity tables, RBAC role/permission mappings, documents and 768-dimensional vector chunks, incidents, agent workflow records, approvals, tool execution records, and audit logs.
+The initial migration creates organization and identity tables, RBAC role/permission mappings, documents and 768-dimensional vector chunks, incidents, agent workflow records, approvals, tool execution records, and audit logs. The second migration adds persisted authentication sessions for refresh-token rotation.
 
 The embedding dimension is currently 768 for the planned BAAI/bge-base-en-v1.5 embedding model. A model/dimension change requires a migration and retrieval re-benchmark.
 
-## API endpoints
+## Authentication API
+
+All authentication endpoints are under `/api/v1/auth`:
+
+- `POST /register`: create an account. Passwords require at least 12 characters.
+- `POST /login`: verify credentials and issue a short-lived JWT access token plus an opaque refresh token.
+- `POST /refresh`: rotate a refresh token. The previous token is revoked and cannot be reused.
+- `POST /logout`: authenticated endpoint that revokes the supplied refresh token.
+- `GET /me`: return the authenticated user's public profile.
+
+Passwords are hashed with Argon2id. Only SHA-256 digests of refresh tokens are persisted. Access tokens use HS256 and expire after 15 minutes by default; refresh tokens expire after 7 days by default. Configure `JWT_SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`, and `REFRESH_TOKEN_EXPIRE_DAYS` in the root `.env` file. Production startup rejects the known development secret.
+
+Registration currently creates a user account only. Organization membership provisioning and permission enforcement are a subsequent milestone; authentication alone does not grant tenant access. Access tokens remain valid until expiry after logout, so keep their lifetime short and do not use them as long-lived credentials.
+
+## Health endpoints
 
 - `GET /health/live`: process liveness.
 - `GET /health/ready`: application-process readiness only; dependency probes are added with database integration.

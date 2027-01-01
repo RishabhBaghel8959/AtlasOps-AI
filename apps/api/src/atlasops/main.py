@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from atlasops.auth.router import router as auth_router
 from atlasops.config import get_settings
 
 settings = get_settings()
@@ -12,6 +13,8 @@ app = FastAPI(
     version="0.1.0",
     debug=settings.debug,
 )
+
+app.include_router(auth_router, prefix=settings.api_v1_prefix)
 
 
 @app.get("/health/live", tags=["health"])
