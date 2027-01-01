@@ -1,7 +1,7 @@
 """Organization lifecycle and member administration endpoints."""
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from atlasops.auth.dependencies import get_current_user
 from atlasops.db.models.identity import Membership, Organization, Role, User
 from atlasops.db.session import get_db
-from atlasops.tenancy.dependencies import get_current_membership, require_permission
+from atlasops.tenancy.dependencies import require_permission
 from atlasops.tenancy.schemas import (
     MemberCreate,
     MemberRead,
@@ -70,6 +70,8 @@ def create_organization(
 def list_organizations(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> list[Organization]:
     """List only organizations the authenticated user belongs to."""
     return list(
@@ -78,6 +80,8 @@ def list_organizations(
             .join(Membership, Membership.organization_id == Organization.id)
             .where(Membership.user_id == current_user.id)
             .order_by(Organization.name)
+            .limit(limit)
+            .offset(offset)
         ).all()
     )
 
@@ -87,6 +91,8 @@ def list_members(
     organization_id: UUID,
     membership: Membership = Depends(require_permission("members:read")),
     db: Session = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> list[MemberRead]:
     """List members within the selected organization."""
     if membership.organization_id != organization_id:
@@ -95,6 +101,8 @@ def list_members(
         select(Membership)
         .where(Membership.organization_id == organization_id)
         .order_by(Membership.created_at)
+        .limit(limit)
+        .offset(offset)
     ).all()
     return [_member_read(row) for row in rows]
 
@@ -116,7 +124,7 @@ def add_member(
     if membership.role.name != "owner" and payload.role == "admin":
         raise HTTPException(status_code=403, detail="Only an owner can grant the admin role")
 
-    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
+    user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is None:
         raise HTTPException(status_code=404, detail="User account not found")
     existing = db.scalar(

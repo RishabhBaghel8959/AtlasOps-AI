@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class OrganizationCreate(BaseModel):
@@ -22,7 +22,7 @@ class OrganizationRead(BaseModel):
 
 
 class MemberCreate(BaseModel):
-    email: str = Field(min_length=3, max_length=255)
+    email: EmailStr
     role: Literal["admin", "operator", "viewer"]
 
 
@@ -32,7 +32,7 @@ class MemberRoleUpdate(BaseModel):
 
 class MemberRead(BaseModel):
     user_id: UUID
-    email: str
+    email: EmailStr
     full_name: str | None
     role: str
     joined_at: datetime
