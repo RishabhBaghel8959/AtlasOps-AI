@@ -3,7 +3,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import DateTime, ForeignKey, String
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from atlasops.db.base import Base, UUIDPrimaryKeyMixin
 
@@ -19,12 +19,12 @@ class AuthSession(UUIDPrimaryKeyMixin, Base):
     refresh_token_hash: Mapped[str] = mapped_column(
         String(64), nullable=False, unique=True, index=True
     )
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     replaced_by_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("auth_sessions.id", ondelete="SET NULL")
     )
     user_agent: Mapped[str | None] = mapped_column(String(500))
     ip_address: Mapped[str | None] = mapped_column(String(64))
-
-    user: Mapped["User"] = relationship(lazy="joined")
